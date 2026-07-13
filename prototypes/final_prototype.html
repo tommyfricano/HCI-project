@@ -41,7 +41,16 @@
   .chip[data-imp="must"]{border-color:var(--green)}
   .chip .imp{font-family:var(--mono);font-size:10px;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:var(--paper);color:var(--ink-soft)}
   .chip[data-imp="must"] .imp{background:var(--green);color:#fff}
+  .chip:hover{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+  .chip .imp{font-family:var(--mono);font-size:10px;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:var(--paper);color:var(--ink-soft);border:1px solid var(--line)}
+  .chip .imp:hover{border-color:var(--green)}
+  .chip .dot{width:6px;height:6px;border-radius:50%;background:var(--gold);flex:0 0 6px}
+  .chip .x{font-size:15px;line-height:1;color:var(--ink-soft)}
   .chip .x:hover{color:var(--bad)}
+  /* confirmation banner: "here's what I understood" (from eval feedback) */
+  .understood{background:var(--green-soft);border:1px solid #cfe1d8;border-radius:11px;padding:10px 13px;margin-bottom:11px;font-size:13px;color:var(--green-deep)}
+  .understood b{color:var(--ink)}
+  .understood .lead{font-weight:600;display:block;margin-bottom:2px}
   .add{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .add .pill{border:1px dashed var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
   .add .pill:hover{border-color:var(--green);color:var(--green-deep)}
@@ -112,7 +121,8 @@
     </div>
   </div>
 
-  <div class="section-h">What I understood — tap to weight, × to remove</div>
+  <div class="section-h">What I understood — tap a chip to weight it, × to remove</div>
+  <div class="understood" id="understood" hidden></div>
   <div class="chips" id="chips"></div>
   <div class="add" id="add"></div>
   <div class="tip">These priorities drive the ranking. Nothing gets excluded — a home that misses one still shows, ranked lower, so borderline matches stay visible.</div>
@@ -222,7 +232,7 @@ const Parser = (() => {
   function norm(r){let n=+String(r).replace(/[,.]/g,"");return n<10000?n*1000:n;}
   function parse(text){
     const s=text.toLowerCase(), out=[];
-    for(const r of rules){const h=r.t(s); if(h) out.push({key:r.key,value:r.val(h),imp:"nice",label:r.lab(h)});}
+    for(const r of rules){const h=r.t(s); if(h) out.push({key:r.key,value:r.val(h),imp:"nice",label:r.lab(h),src:"nl"});}
     return out;
   }
   return {parse};
@@ -244,7 +254,7 @@ const Parser = (() => {
   const color=p=> p>=70?"#2f6f5e":p>=45?"#a9772a":"#b25a4a";
 
   function has(k){ return criteria.some(c=>c.key===k); }
-  function addCrit(key){ if(!has(key)) criteria.push({key,value:true,imp:"nice",label:LABELS[key]}); }
+  function addCrit(key){ if(!has(key)) criteria.push({key,value:true,imp:"nice",label:LABELS[key],src:"manual"}); }
   function removeCrit(key){ criteria=criteria.filter(c=>c.key!==key); }
 
   function ctx(){ return {anchor}; }
@@ -253,13 +263,25 @@ const Parser = (() => {
     const ranked=Results.rank(criteria, ctx(), focus);
     const active=criteria.length>0;
     const byId={}; ranked.forEach(r=>byId[r.l.id]=r);
-    renderChips(); renderAdd(); renderList(ranked); renderMap(ranked,byId,active);
+    renderChips(); renderAdd(); renderUnderstood(); renderList(ranked); renderMap(ranked,byId,active);
     $("count").textContent = active ? `${ranked.length} homes · none hidden` : "none hidden";
+  }
+
+  // "Here's what I understood" confirmation — addresses the eval feedback that
+  // people wanted to see the interpretation (and know the chips are editable).
+  function renderUnderstood(){
+    const box=$("understood");
+    const nl=criteria.filter(c=>c.src==="nl");
+    if(!nl.length){ box.hidden=true; box.innerHTML=""; return; }
+    const parts=criteria.map(c=>`<b>${c.label||LABELS[c.key]}</b>${c.imp==="must"?" (must)":""}`).join(", ");
+    box.hidden=false;
+    box.innerHTML=`<span class="lead">Here's what I understood from what you typed:</span>${parts}. `
+      + `Tap any chip to switch it between <b>must</b> and <b>nice</b>, or × to remove — nothing is locked in.`;
   }
 
   function renderChips(){
     $("chips").innerHTML = criteria.length
-      ? criteria.map((c,i)=>`<span class="chip" data-imp="${c.imp}" data-i="${i}"><span class="t">${c.label||LABELS[c.key]}</span><span class="imp">${c.imp==="must"?"must":"nice"}</span><span class="x">×</span></span>`).join("")
+      ? criteria.map((c,i)=>`<span class="chip" data-imp="${c.imp}" data-i="${i}" title="Click the label or badge to toggle must/nice; × to remove">${c.src==="nl"?'<span class="dot" title="interpreted from your words"></span>':''}<span class="t">${c.label||LABELS[c.key]}</span><span class="imp">${c.imp==="must"?"must":"nice"}</span><span class="x">×</span></span>`).join("")
       : '<span class="empty" style="padding:0">No priorities yet — type above or add one below.</span>';
     $("chips").querySelectorAll(".chip").forEach(el=>{
       const i=+el.dataset.i, flip=()=>{criteria[i].imp=criteria[i].imp==="must"?"nice":"must";render();};
