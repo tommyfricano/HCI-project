@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PlainHome — final prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --paper:#faf8f4; --card:#fff; --ink:#1b211f; --ink-soft:#5c655f;
+    --line:#e8e3d8; --green:#2f6f5e; --green-deep:#234f42; --green-soft:#e9f1ec;
+    --gold:#a9772a; --bad:#b25a4a;
+    --display:'Fraunces',Georgia,serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 22px 70px}
+  .mark{font-family:var(--display);font-weight:600;font-size:21px}
+  .mark b{color:var(--green)}
+  .thesis{color:var(--ink-soft);font-size:14px;margin-top:2px}
+
+  /* front door */
+  .ask{margin-top:22px}
+  .ask label{display:block;font-family:var(--display);font-weight:500;font-size:22px;margin-bottom:10px}
+  .field{display:flex;gap:10px}
+  .field textarea{flex:1;resize:none;border:1.5px solid var(--line);border-radius:13px;background:var(--card);padding:13px 15px;font-family:var(--body);font-size:16px;color:var(--ink);min-height:54px}
+  .field textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+  .btn{border:none;background:var(--green);color:#fff;font-family:var(--body);font-weight:500;font-size:14px;border-radius:12px;padding:0 22px;cursor:pointer}
+  .btn:hover{background:var(--green-deep)}
+  .ex{font-size:12.5px;color:var(--ink-soft);margin-top:9px}
+  .ex a{color:var(--green);cursor:pointer;text-decoration:underline;text-underline-offset:2px;margin-right:4px}
+
+  /* chips = weighted criteria (the priorities that drive ranking) */
+  .section-h{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:600;margin:20px 0 9px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 10px 6px 12px;font-size:13.5px;cursor:pointer;user-select:none}
+  .chip[data-imp="must"]{border-color:var(--green)}
+  .chip .imp{font-family:var(--mono);font-size:10px;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:var(--paper);color:var(--ink-soft)}
+  .chip[data-imp="must"] .imp{background:var(--green);color:#fff}
+  .chip .x:hover{color:var(--bad)}
+  .add{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .add .pill{border:1px dashed var(--line);background:transparent;color:var(--ink-soft);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+  .add .pill:hover{border-color:var(--green);color:var(--green-deep)}
+  .add .pill[data-on="true"]{display:none}
+  .tip{font-size:12px;color:var(--ink-soft);margin-top:8px}
+
+  /* map toolbar */
+  .maptools{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 10px}
+  .lyr{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink-soft);user-select:none}
+  .lyr[data-on="true"]{border-color:var(--green);background:var(--green-soft);color:var(--green-deep)}
+
+  /* split: map + list */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:4px}
+  @media(max-width:780px){.split{grid-template-columns:1fr}}
+  #leaflet{height:460px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  #leaflet.draw{cursor:crosshair}
+  /* map pin-color legend */
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:9px;font-size:11.5px;color:var(--ink-soft)}
+  .legend .k{display:inline-flex;align-items:center;gap:5px}
+  .legend .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  .legend .dot.anchor{background:#1b211f}
+  /* offline-tile fallback notice */
+  .tile-warn{display:none;margin-top:9px;font-size:12px;color:var(--bad);background:#f6e6e2;border-radius:8px;padding:8px 11px;line-height:1.4}
+  .tile-warn[data-on="true"]{display:block}
+  .leaflet-container{font-family:var(--body);background:#eef2ec}
+  .listcol{min-width:0}
+  .rbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:7px}
+  .rbar h2{font-family:var(--display);font-weight:500;font-size:16px;margin:0}
+  .rbar .note{font-size:11.5px;color:var(--ink-soft)}
+  .list{max-height:600px;overflow:auto}
+  .card{display:flex;gap:13px;padding:14px 3px;border-bottom:1px solid var(--line)}
+  .card.dim{opacity:.42}
+  .card.sel{background:var(--green-soft);border-radius:8px;padding-left:8px;padding-right:8px}
+  .score{flex:0 0 50px;text-align:center}
+  .score .pct{font-family:var(--mono);font-size:17px;color:var(--green-deep)}
+  .score .lab{font-size:9px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft)}
+  .meter{height:4px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
+  .meter i{display:block;height:100%;background:var(--green)}
+  .cbody{min-width:0}
+  .cbody h3{font-family:var(--display);font-weight:500;font-size:15.5px;margin:0 0 3px}
+  .cbody .meta{font-size:12.5px;color:var(--ink-soft)}
+  .cbody .price{font-family:var(--mono);color:var(--ink);font-size:13px}
+  .reasons{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .r{font-size:11px;padding:3px 7px;border-radius:6px}
+  .r.hit{background:var(--green-soft);color:var(--green-deep)}
+  .r.part{background:#f6efdd;color:var(--gold)}
+  .r.miss{background:#f6e6e2;color:var(--bad)}
+  .close{font-size:10.5px;color:var(--gold);font-family:var(--mono);margin-top:6px;display:block}
+  .notify{margin-top:7px;font-size:12px;color:var(--green-deep);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .notify[data-on="true"]{color:var(--gold)}
+  .empty{color:var(--ink-soft);font-size:13.5px;padding:18px 3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mark">Plain<b>Home</b> <span style="font-family:var(--body);font-weight:400;font-size:13px;color:var(--ink-soft)">· final prototype</span></div>
+  <div class="thesis">Say what you want, weight what matters, and search on the map — one page, nothing hidden.</div>
+
+  <div class="ask">
+    <label for="q">What are you looking for in a home?</label>
+    <div class="field">
+      <textarea id="q" placeholder="e.g. 3 bed, move-in ready, quiet street, room for my parents, under $450k"></textarea>
+      <button class="btn" id="go">Search</button>
+    </div>
+    <div class="ex">Try:
+      <a data-ex="3 bed, move-in ready, quiet street, room for my parents, under $450k">parents + quiet + move-in ready</a>
+      <a data-ex="walkable 2 bed under 450k, short commute, utilities included">walkable + short commute + utilities</a>
+    </div>
+  </div>
+
+  <div class="section-h">What I understood — tap to weight, × to remove</div>
+  <div class="chips" id="chips"></div>
+  <div class="add" id="add"></div>
+  <div class="tip">These priorities drive the ranking. Nothing gets excluded — a home that misses one still shows, ranked lower, so borderline matches stay visible.</div>
+
+  <div class="maptools">
+    <span class="lyr" id="work" data-on="false">＋ Place you go</span>
+    <span class="lyr" id="draw" data-on="false">▢ Draw area</span>
+    <span class="lyr" id="clear" style="display:none">Clear area</span>
+  </div>
+
+  <div class="split">
+    <div class="mapcol">
+      <div id="leaflet"></div>
+      <div class="legend" aria-label="Map pin legend">
+        <span class="k"><span class="dot" style="background:#2f6f5e"></span>strong fit (70%+)</span>
+        <span class="k"><span class="dot" style="background:#a9772a"></span>partial (45–69%)</span>
+        <span class="k"><span class="dot" style="background:#b25a4a"></span>weak (&lt;45%)</span>
+        <span class="k"><span class="dot" style="background:#8a938c"></span>no priorities set</span>
+        <span class="k"><span class="dot anchor"></span>your place</span>
+      </div>
+      <div class="tile-warn" id="tilewarn" data-on="false">Map tiles couldn't load — this prototype needs an internet connection to draw the map. The ranked list still works offline.</div>
+    </div>
+    <div class="listcol">
+      <div class="rbar"><h2>Ranked by fit</h2><span class="note" id="count"></span></div>
+      <div class="list" id="list"><div class="empty">Tell it what you want above — every home stays visible, ranked by fit.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ==================================================================
+ * FINAL PROTOTYPE — all three directions merged into ONE flow over a
+ * single criteria model. Architecture (unchanged discipline):
+ *   CORE  : Data + Scorer + Results   (never touches the input UI)
+ *   INPUT : one `criteria` array fed by three interchangeable sources
+ *           — natural-language parse, editable weighted chips, and the
+ *             map (anchor + layers). All three edit the same array.
+ * ================================================================== */
+
+/* ---------- CORE: Data ---------- */
+const Data = (() => {
+  const L = [
+    {id:1, addr:"1485 Faircrest Ln",  price:450000, beds:3, baths:2.5, sqft:1748, moveIn:true,  quiet:.80, inLaw:false, walk:.40, commute:22, util:false, lat:34.0705, lng:-84.3005},
+    {id:2, addr:"210 Serenity Ct",    price:432000, beds:4, baths:3,   sqft:2400, moveIn:true,  quiet:.90, inLaw:true,  walk:.20, commute:28, util:false, lat:34.0952, lng:-84.2702},
+    {id:3, addr:"88 Maple Row",       price:398000, beds:3, baths:2,   sqft:1600, moveIn:false, quiet:.50, inLaw:false, walk:.70, commute:18, util:true,  lat:34.0558, lng:-84.3108},
+    {id:4, addr:"3120 Windchase Ln",  price:462000, beds:4, baths:3.5, sqft:2776, moveIn:true,  quiet:.60, inLaw:false, walk:.30, commute:25, util:false, lat:34.0851, lng:-84.2551},
+    {id:5, addr:"45 Downtown Walk",   price:441000, beds:2, baths:2,   sqft:1400, moveIn:true,  quiet:.20, inLaw:false, walk:.95, commute:12, util:true,  lat:34.0762, lng:-84.2949},
+    {id:6, addr:"770 Quiet Oaks Dr",  price:475000, beds:4, baths:3,   sqft:2600, moveIn:true,  quiet:.95, inLaw:true,  walk:.15, commute:32, util:false, lat:34.1101, lng:-84.2504},
+    {id:7, addr:"512 Hollow Ct",      price:360000, beds:3, baths:2,   sqft:1500, moveIn:false, quiet:.70, inLaw:false, walk:.50, commute:20, util:false, lat:34.0501, lng:-84.3302},
+    {id:8, addr:"1290 Grandview Ter", price:455000, beds:5, baths:4,   sqft:3100, moveIn:true,  quiet:.70, inLaw:true,  walk:.25, commute:30, util:true,  lat:34.1005, lng:-84.2402}
+  ];
+  return { all: () => L.slice() };
+})();
+
+/* ---------- CORE: Scorer (error-tolerant; ctx carries map anchor) ---------- */
+const Scorer = (() => {
+  const ev = {
+    beds:   (l,v) => l.beds>=v ? 1 : (l.beds===v-1?.4:.1),
+    price:  (l,v) => l.price<=v ? 1 : (l.price<=v*1.05?.55:.2),
+    moveIn: l => l.moveIn?1:0, quiet: l => l.quiet, inLaw: l => l.inLaw?1:0,
+    walk:   l => l.walk, commute: l => l.commute<=20?1:(l.commute<=30?.5:.15),
+    util:   l => l.util?1:0,
+    nearWork:(l,v,ctx) => {
+      if(!ctx || !ctx.anchor) return .5;
+      const dLat=(l.lat-ctx.anchor.lat)*111, dLng=(l.lng-ctx.anchor.lng)*92;
+      return Math.max(0, Math.min(1, 1 - Math.hypot(dLat,dLng)/12));
+    }
+  };
+  const phrase = {beds:"bedrooms",price:"budget",moveIn:"move-in ready",quiet:"quiet street",
+    inLaw:"room for parents",walk:"walkable",commute:"short commute",util:"utilities incl.",nearWork:"near your places"};
+  function score(l, crit, ctx={}){
+    if(!crit.length) return {pct:0, reasons:[]};
+    let got=0,max=0,reasons=[];
+    for(const c of crit){
+      const w=c.imp==="must"?2:1, m=ev[c.key](l,c.value,ctx);
+      got+=m*w; max+=w;
+      reasons.push({text:phrase[c.key], cls:m>=.85?"hit":m>=.4?"part":"miss"});
+    }
+    return {pct:Math.round(got/max*100), reasons};
+  }
+  return {score};
+})();
+
+/* ---------- CORE: Results (ranked list; shared by map + list) ---------- */
+const Results = (() => {
+  function rank(crit, ctx, focus){
+    return Data.all().map(l => ({l, ...Scorer.score(l,crit,ctx),
+      out: focus ? !(l.lat>=focus.latMin&&l.lat<=focus.latMax&&l.lng>=focus.lngMin&&l.lng<=focus.lngMax) : false
+    })).sort((a,b)=>b.pct-a.pct);
+  }
+  return {rank};
+})();
+
+/* ---------- INPUT source A: natural-language parser ---------- */
+const Parser = (() => {
+  const rules = [
+    {key:"beds",  t:s=>(s.match(/(\d+)\s*(?:\+?\s*)?(?:bed|bd|bedroom)/)||[])[1], lab:n=>`${n}+ beds`, val:n=>+n},
+    {key:"price", t:s=>(s.match(/(?:under|below|<|up to)\s*\$?\s*([\d,.]+)\s*k?/)||[])[1], lab:n=>`under $${Math.round(norm(n)/1000)}k`, val:n=>norm(n)},
+    {key:"moveIn",t:s=>/move[\s-]?in ready|turn ?key|renovated|updated/.test(s)||null, lab:()=>"move-in ready", val:()=>true},
+    {key:"quiet", t:s=>/quiet|low traffic|not.*busy|peaceful/.test(s)||null, lab:()=>"quiet street", val:()=>true},
+    {key:"inLaw", t:s=>/parent|in[\s-]?law|guest ?house|multi[\s-]?gen|mother/.test(s)||null, lab:()=>"room for parents", val:()=>true},
+    {key:"walk",  t:s=>/walk|walkable/.test(s)||null, lab:()=>"walkable", val:()=>true},
+    {key:"commute",t:s=>/short commute|close to work|quick commute|commute/.test(s)||null, lab:()=>"short commute", val:()=>true},
+    {key:"util",  t:s=>/utilit|utilities included/.test(s)||null, lab:()=>"utilities incl.", val:()=>true}
+  ];
+  function norm(r){let n=+String(r).replace(/[,.]/g,"");return n<10000?n*1000:n;}
+  function parse(text){
+    const s=text.toLowerCase(), out=[];
+    for(const r of rules){const h=r.t(s); if(h) out.push({key:r.key,value:r.val(h),imp:"nice",label:r.lab(h)});}
+    return out;
+  }
+  return {parse};
+})();
+
+/* ---------- APP: one criteria model, three input sources, one render ---------- */
+(function(){
+  const $=id=>document.getElementById(id);
+  const LABELS={moveIn:"move-in ready",quiet:"quiet street",inLaw:"room for parents",walk:"walkable",commute:"short commute",util:"utilities incl.",nearWork:"near your places",beds:"beds",price:"budget"};
+  const QUICK=[["moveIn","Move-in ready"],["inLaw","Room for parents"],["walk","Walkable"],["quiet","Quiet"],["commute","Short commute"],["util","Utilities included"]];
+
+  let criteria=[];            // the single source of truth
+  let anchor=null, focus=null, sel=null, tool="none";
+  const alerts=new Set();     // "notify me" set (addresses the alert request)
+
+  // ---- map (Leaflet) ----
+  let map,markers,overlay,anchorMarker,rectLayer,draggingAnchor=false,drawing=false,dcorner=null;
+  const CENTER=[34.0754,-84.2941];
+  const color=p=> p>=70?"#2f6f5e":p>=45?"#a9772a":"#b25a4a";
+
+  function has(k){ return criteria.some(c=>c.key===k); }
+  function addCrit(key){ if(!has(key)) criteria.push({key,value:true,imp:"nice",label:LABELS[key]}); }
+  function removeCrit(key){ criteria=criteria.filter(c=>c.key!==key); }
+
+  function ctx(){ return {anchor}; }
+
+  function render(){
+    const ranked=Results.rank(criteria, ctx(), focus);
+    const active=criteria.length>0;
+    const byId={}; ranked.forEach(r=>byId[r.l.id]=r);
+    renderChips(); renderAdd(); renderList(ranked); renderMap(ranked,byId,active);
+    $("count").textContent = active ? `${ranked.length} homes · none hidden` : "none hidden";
+  }
+
+  function renderChips(){
+    $("chips").innerHTML = criteria.length
+      ? criteria.map((c,i)=>`<span class="chip" data-imp="${c.imp}" data-i="${i}"><span class="t">${c.label||LABELS[c.key]}</span><span class="imp">${c.imp==="must"?"must":"nice"}</span><span class="x">×</span></span>`).join("")
+      : '<span class="empty" style="padding:0">No priorities yet — type above or add one below.</span>';
+    $("chips").querySelectorAll(".chip").forEach(el=>{
+      const i=+el.dataset.i, flip=()=>{criteria[i].imp=criteria[i].imp==="must"?"nice":"must";render();};
+      el.querySelector(".t").onclick=flip; el.querySelector(".imp").onclick=flip;
+      el.querySelector(".x").onclick=()=>{criteria.splice(i,1);render();};
+    });
+  }
+  function renderAdd(){
+    $("add").innerHTML = QUICK.map(([k,n])=>`<button class="pill" data-k="${k}" data-on="${has(k)}">+ ${n}</button>`).join("");
+    $("add").querySelectorAll(".pill").forEach(b=>b.onclick=()=>{addCrit(b.dataset.k);render();});
+  }
+  function renderList(ranked){
+    if(!criteria.length){ $("list").innerHTML='<div class="empty">Tell it what you want above — every home stays visible, ranked by fit.</div>'; return; }
+    $("list").innerHTML = ranked.map(r=>`
+      <div class="card ${r.out?'dim':''} ${sel===r.l.id?'sel':''}" data-id="${r.l.id}">
+        <div class="score"><div class="pct">${r.pct}%</div><div class="lab">fit</div><div class="meter"><i style="width:${r.pct}%"></i></div></div>
+        <div class="cbody"><h3>${r.l.addr}</h3>
+          <div class="meta"><span class="price">$${r.l.price.toLocaleString()}</span> · ${r.l.beds}bd · ${r.l.baths}ba · ${r.l.sqft.toLocaleString()} sqft</div>
+          <div class="reasons">${r.reasons.map(x=>`<span class="r ${x.cls}">${x.cls==="hit"?"✓":x.cls==="part"?"~":"✗"} ${x.text}</span>`).join("")}</div>
+          ${r.pct>=60&&r.pct<85?'<span class="close">◆ close match — kept visible</span>':''}
+          <button class="notify" data-id="${r.l.id}" data-on="${alerts.has(r.l.id)}">${alerts.has(r.l.id)?"🔔 Alerting you to closer matches":"🔔 Notify me if a closer match appears"}</button>
+        </div>
+      </div>`).join("");
+    $("list").querySelectorAll(".card").forEach(c=>c.onclick=e=>{
+      if(e.target.classList.contains("notify")) return;
+      const id=+c.dataset.id; sel=(sel===id?null:id); render();
+    });
+    $("list").querySelectorAll(".notify").forEach(b=>b.onclick=e=>{
+      e.stopPropagation(); const id=+b.dataset.id; alerts.has(id)?alerts.delete(id):alerts.add(id); render();
+    });
+  }
+  function renderMap(ranked,byId,active){
+    if(!map) return;
+    overlay.clearLayers();
+    if(anchor){ [2500,5000].forEach(rad=>L.circle([anchor.lat,anchor.lng],{radius:rad,stroke:false,fillColor:"#2f6f5e",fillOpacity:0.05}).addTo(overlay)); }
+    if(has("walk")){ Data.all().forEach(l=>{ if(l.walk>=.55) L.circle([l.lat,l.lng],{radius:l.walk*650,stroke:false,fillColor:"#2f6f5e",fillOpacity:0.10}).addTo(overlay); }); }
+    if(rectLayer){rectLayer.remove();rectLayer=null;}
+    if(focus) rectLayer=L.rectangle([[focus.latMin,focus.lngMin],[focus.latMax,focus.lngMax]],{color:"#2f6f5e",weight:1,dashArray:"4",fillOpacity:0.05}).addTo(map);
+    markers.clearLayers();
+    Data.all().forEach(l=>{
+      const r=byId[l.id], out=r.out;
+      const cm=L.circleMarker([l.lat,l.lng],{radius:active?5+r.pct/14:6, weight:sel===l.id?3:1.5,
+        color:sel===l.id?"#1b211f":"#fff", fillColor:active?color(r.pct):"#8a938c", fillOpacity:out?0.3:0.95});
+      cm.bindPopup(`<b>${l.addr}</b><br>$${l.price.toLocaleString()} · ${l.beds}bd/${l.baths}ba${active?`<br><b>${r.pct}% fit</b>`:""}`);
+      cm.on("click",()=>{ sel=(sel===l.id?null:l.id); render();
+        const card=document.querySelector(`.card[data-id="${sel}"]`); if(card) card.scrollIntoView({block:"nearest",behavior:"smooth"}); });
+      cm.addTo(markers);
+    });
+    if(anchor){
+      if(!anchorMarker){
+        anchorMarker=L.marker([anchor.lat,anchor.lng],{draggable:true,icon:L.divIcon({className:"",iconSize:[18,18],iconAnchor:[9,9],
+          html:'<div style="width:14px;height:14px;border-radius:50%;background:#1b211f;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></div>'})}).addTo(map);
+        anchorMarker.on("dragstart",()=>draggingAnchor=true);
+        anchorMarker.on("drag",e=>{ anchor={lat:e.latlng.lat,lng:e.latlng.lng}; render(); });
+        anchorMarker.on("dragend",()=>draggingAnchor=false);
+      } else if(!draggingAnchor){ anchorMarker.setLatLng([anchor.lat,anchor.lng]); }
+    } else if(anchorMarker){ anchorMarker.remove(); anchorMarker=null; }
+  }
+
+  function initMap(){
+    map=L.map("leaflet",{scrollWheelZoom:false}).setView(CENTER,12);
+    const tiles=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      {attribution:'&copy; OpenStreetMap &copy; CARTO', subdomains:"abcd", maxZoom:19}).addTo(map);
+    tiles.on("tileerror",()=>{ const w=$("tilewarn"); if(w) w.dataset.on=true; });
+    overlay=L.layerGroup().addTo(map); markers=L.layerGroup().addTo(map);
+    const boxEl=$("leaflet");
+    map.on("mousedown",e=>{ if(tool!=="draw")return; drawing=true; dcorner=e.latlng; });
+    map.on("mousemove",e=>{ if(!drawing)return; if(rectLayer)rectLayer.remove();
+      rectLayer=L.rectangle(L.latLngBounds(dcorner,e.latlng),{color:"#2f6f5e",weight:1,dashArray:"4",fillOpacity:0.05}).addTo(map); });
+    map.on("mouseup",e=>{ if(!drawing)return; drawing=false; const b=L.latLngBounds(dcorner,e.latlng);
+      focus={latMin:b.getSouth(),latMax:b.getNorth(),lngMin:b.getWest(),lngMax:b.getEast()};
+      tool="none"; map.dragging.enable(); boxEl.classList.remove("draw"); $("draw").dataset.on=false; $("clear").style.display=""; render(); });
+    setTimeout(()=>{map.invalidateSize();render();},60);
+    window.addEventListener("resize",()=>map.invalidateSize());
+  }
+
+  // ---- wire the three input sources ----
+  function parseInput(text){
+    const parsed=Parser.parse(text);
+    // NL parse replaces NL-derived criteria but preserves map-added ones (nearWork)
+    const keep=criteria.filter(c=>c.key==="nearWork");
+    criteria=[...parsed, ...keep.filter(k=>!parsed.some(p=>p.key===k.key))];
+    render();
+  }
+  $("go").onclick=()=>parseInput($("q").value);
+  $("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();parseInput($("q").value);}});
+  document.querySelectorAll(".ex a").forEach(a=>a.onclick=()=>{$("q").value=a.dataset.ex;parseInput(a.dataset.ex);});
+
+  $("work").onclick=e=>{ if(anchor){anchor=null;removeCrit("nearWork");e.target.dataset.on=false;} else {anchor={lat:CENTER[0],lng:CENTER[1]};addCrit("nearWork");e.target.dataset.on=true;} render(); };
+  $("draw").onclick=e=>{ tool=tool==="draw"?"none":"draw"; e.target.dataset.on=tool==="draw"; $("leaflet").classList.toggle("draw",tool==="draw"); tool==="draw"?map.dragging.disable():map.dragging.enable(); };
+  $("clear").onclick=e=>{ focus=null; if(rectLayer){rectLayer.remove();rectLayer=null;} e.target.style.display="none"; render(); };
+
+  initMap();
+  render();
+})();
+</script>
+</body>
+</html>

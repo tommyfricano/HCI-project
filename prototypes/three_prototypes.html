@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Home Search — three prototypes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --paper:#faf8f4; --card:#fff; --ink:#1b211f; --ink-soft:#5c655f;
+    --line:#e8e3d8; --green:#2f6f5e; --green-deep:#234f42; --green-soft:#e9f1ec;
+    --gold:#a9772a; --bad:#b25a4a;
+    --display:'Fraunces',Georgia,serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:780px;margin:0 auto;padding:34px 22px 80px}
+  .mark{font-family:var(--display);font-weight:600;font-size:20px}
+  .mark b{color:var(--green)}
+  .thesis{color:var(--ink-soft);font-size:14px;margin-top:2px}
+
+  /* mode tabs = the three interchangeable input models */
+  .tabs{display:flex;gap:4px;margin:22px 0 6px;background:#f0ece2;border-radius:12px;padding:4px}
+  .tabs button{flex:1;border:none;background:transparent;font-family:var(--body);font-size:13.5px;
+    font-weight:500;color:var(--ink-soft);padding:10px 8px;border-radius:9px;cursor:pointer;transition:.15s}
+  .tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .modelabel{font-size:12.5px;color:var(--ink-soft);margin-bottom:14px}
+
+  #panel{min-height:60px}
+  textarea{width:100%;resize:none;border:1.5px solid var(--line);border-radius:14px;background:var(--card);
+    padding:13px 15px;font-family:var(--body);font-size:16px;color:var(--ink);min-height:56px}
+  textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+  .btn{border:none;background:var(--green);color:#fff;font-family:var(--body);font-weight:500;font-size:14px;
+    border-radius:11px;padding:10px 18px;cursor:pointer}
+  .btn:hover{background:var(--green-deep)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .ex{font-size:12.5px;color:var(--ink-soft);margin-top:9px}
+  .ex a{color:var(--green);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+
+  /* chips (NL mode) */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);
+    border-radius:999px;padding:6px 10px 6px 12px;font-size:13.5px;cursor:pointer}
+  .chip[data-imp="must"]{border-color:var(--green)}
+  .chip .imp{font-family:var(--mono);font-size:10px;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:var(--paper);color:var(--ink-soft)}
+  .chip[data-imp="must"] .imp{background:var(--green);color:#fff}
+  .chip .x:hover{color:var(--bad)}
+
+  /* weighted mode */
+  .ctrl{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+  .ctrl .name{font-size:14.5px}
+  .seg{display:flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:none;background:var(--card);font-family:var(--body);font-size:12px;padding:6px 11px;cursor:pointer;color:var(--ink-soft)}
+  .seg button[data-on="true"]{background:var(--green);color:#fff}
+  .stepper button{width:30px;height:30px;border:1.5px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;font-size:15px}
+  .stepper span{font-family:var(--mono);min-width:44px;text-align:center;display:inline-block}
+  input[type=range]{accent-color:var(--green);width:180px}
+  .prangelab{font-family:var(--mono);font-size:13px;min-width:64px;text-align:right}
+
+  /* map mode */
+  .maplayers{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  .lyr{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink-soft);user-select:none}
+  .lyr[data-on="true"]{border-color:var(--green);background:var(--green-soft);color:var(--green-deep)}
+  #leaflet{height:360px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  #leaflet.draw{cursor:crosshair}
+  .leaflet-container{font-family:var(--body);background:#eef2ec}
+  .card.sel{background:var(--green-soft);border-radius:8px}
+  .focusnote{font-size:12px;color:var(--ink-soft);margin-top:8px}
+
+  /* shared results */
+  .results{margin-top:26px}
+  .rbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px}
+  .rbar h2{font-family:var(--display);font-weight:500;font-size:17px;margin:0}
+  .rbar .note{font-size:12px;color:var(--ink-soft)}
+  .card{display:flex;gap:15px;padding:16px 4px;border-bottom:1px solid var(--line)}
+  .card.dim{opacity:.4}
+  .score{flex:0 0 54px;text-align:center}
+  .score .pct{font-family:var(--mono);font-size:18px;color:var(--green-deep)}
+  .score .lab{font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+  .meter{height:4px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
+  .meter i{display:block;height:100%;background:var(--green)}
+  .cbody h3{font-family:var(--display);font-weight:500;font-size:16px;margin:0 0 3px}
+  .cbody .meta{font-size:13px;color:var(--ink-soft)}
+  .cbody .price{font-family:var(--mono);color:var(--ink);font-size:13.5px}
+  .reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .r{font-size:11.5px;padding:3px 7px;border-radius:6px}
+  .r.hit{background:var(--green-soft);color:var(--green-deep)}
+  .r.part{background:#f6efdd;color:var(--gold)}
+  .r.miss{background:#f6e6e2;color:var(--bad)}
+  .empty{color:var(--ink-soft);font-size:13.5px;padding:18px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mark">Home<b>Search</b> · three prototypes</div>
+  <div class="thesis">Same scoring engine and results. Three different ways to <i>tell it what you want</i>.</div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true"  data-mode="nl">Natural language</button>
+    <button role="tab" aria-selected="false" data-mode="weighted">Weighted priorities</button>
+    <button role="tab" aria-selected="false" data-mode="map">Map-first</button>
+  </div>
+  <div class="modelabel" id="modelabel"></div>
+  <div id="panel"></div>
+
+  <div class="results">
+    <div class="rbar"><h2>Ranked by fit</h2><span class="note" id="count">nothing hidden</span></div>
+    <div id="list"><div class="empty">Set what you want above — every home stays visible, ranked by fit.</div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ==================================================================
+ * ONE CORE, THREE INPUT ADAPTERS.
+ * Core = Data + Scorer + Results (shared, never changes per design).
+ * Each prototype is a Mode that only differs in HOW it produces the
+ * criteria array [{key,value,imp}] — then hands it to the same core.
+ * Swapping designs = swapping the adapter, not the engine.
+ * ================================================================== */
+
+/* ---- CORE: Data ---- */
+const Data = (() => {
+  // lat/lng = real coordinates around Alpharetta, GA (generic position field)
+  const L = [
+    {id:1, addr:"1485 Faircrest Ln",   price:450000, beds:3, baths:2.5, sqft:1748, moveIn:true,  quiet:.80, inLaw:false, walk:.40, commute:22, lat:34.0705, lng:-84.3005},
+    {id:2, addr:"210 Serenity Ct",     price:432000, beds:4, baths:3,   sqft:2400, moveIn:true,  quiet:.90, inLaw:true,  walk:.20, commute:28, lat:34.0952, lng:-84.2702},
+    {id:3, addr:"88 Maple Row",        price:398000, beds:3, baths:2,   sqft:1600, moveIn:false, quiet:.50, inLaw:false, walk:.70, commute:18, lat:34.0558, lng:-84.3108},
+    {id:4, addr:"3120 Windchase Ln",   price:462000, beds:4, baths:3.5, sqft:2776, moveIn:true,  quiet:.60, inLaw:false, walk:.30, commute:25, lat:34.0851, lng:-84.2551},
+    {id:5, addr:"45 Downtown Walk",    price:441000, beds:2, baths:2,   sqft:1400, moveIn:true,  quiet:.20, inLaw:false, walk:.95, commute:12, lat:34.0762, lng:-84.2949},
+    {id:6, addr:"770 Quiet Oaks Dr",   price:475000, beds:4, baths:3,   sqft:2600, moveIn:true,  quiet:.95, inLaw:true,  walk:.15, commute:32, lat:34.1101, lng:-84.2504},
+    {id:7, addr:"512 Hollow Ct",       price:360000, beds:3, baths:2,   sqft:1500, moveIn:false, quiet:.70, inLaw:false, walk:.50, commute:20, lat:34.0501, lng:-84.3302},
+    {id:8, addr:"1290 Grandview Ter",  price:455000, beds:5, baths:4,   sqft:3100, moveIn:true,  quiet:.70, inLaw:true,  walk:.25, commute:30, lat:34.1005, lng:-84.2402}
+  ];
+  return { all: () => L.slice() };
+})();
+
+/* ---- CORE: Scorer (criteria -> score). Error-tolerant: never hides. ---- */
+const Scorer = (() => {
+  const ev = {
+    beds:   (l,v) => l.beds>=v ? 1 : (l.beds===v-1?.4:.1),
+    price:  (l,v) => l.price<=v ? 1 : (l.price<=v*1.05?.55:.2),
+    moveIn: l => l.moveIn?1:0, quiet: l => l.quiet, inLaw: l => l.inLaw?1:0,
+    walk:   l => l.walk, commute: l => l.commute<=20?1:(l.commute<=30?.5:.15),
+    // proximity to a user-dropped anchor passed via ctx.anchor {lat,lng}.
+    // Generic: any adapter that supplies a geographic anchor gets this.
+    nearWork:(l,v,ctx) => {
+      if(!ctx || !ctx.anchor) return .5;
+      const dLat=(l.lat-ctx.anchor.lat)*111, dLng=(l.lng-ctx.anchor.lng)*92; // ~km at 34°N
+      const km=Math.hypot(dLat,dLng);
+      return Math.max(0, Math.min(1, 1 - km/12));
+    }
+  };
+  const phrase = {beds:"bedrooms",price:"budget",moveIn:"move-in ready",quiet:"quiet street",
+    inLaw:"room for parents",walk:"walkable",commute:"short commute",nearWork:"near your places"};
+  function score(l, crit, ctx={}){
+    if(!crit.length) return {pct:0, reasons:[]};
+    let got=0,max=0,reasons=[];
+    for(const c of crit){
+      const w=c.imp==="must"?2:1, m=ev[c.key](l,c.value,ctx);
+      got+=m*w; max+=w;
+      reasons.push({text:phrase[c.key], cls:m>=.85?"hit":m>=.4?"part":"miss"});
+    }
+    return {pct:Math.round(got/max*100), reasons};
+  }
+  return {score, ev};   // ev exposed so a new adapter can register its own criteria types
+})();
+
+/* ---- CORE: Results (shared render for all three modes) ---- */
+const Results = (() => {
+  function render(crit, opts={}){
+    const focus = opts.focus || null;        // {x1,x2,y1,y2} draw/focus area
+    const ctx   = opts.ctx   || {};          // extra scoring context (e.g. map anchor)
+    const hi    = opts.highlightId || null;  // map <-> list linking
+    const ranked = Data.all().map(l => ({l, ...Scorer.score(l,crit,ctx),
+      out: focus ? !(l.lat>=focus.latMin&&l.lat<=focus.latMax&&l.lng>=focus.lngMin&&l.lng<=focus.lngMax) : false
+    })).sort((a,b)=>b.pct-a.pct);
+    document.getElementById("count").textContent = `${ranked.length} homes · none hidden`;
+    document.getElementById("list").innerHTML = crit.length ? ranked.map(r=>`
+      <div class="card ${r.out?'dim':''} ${hi===r.l.id?'sel':''}" data-id="${r.l.id}">
+        <div class="score"><div class="pct">${r.pct}%</div><div class="lab">fit</div>
+          <div class="meter"><i style="width:${r.pct}%"></i></div></div>
+        <div class="cbody"><h3>${r.l.addr}</h3>
+          <div class="meta"><span class="price">$${r.l.price.toLocaleString()}</span> · ${r.l.beds} bd · ${r.l.baths} ba · ${r.l.sqft.toLocaleString()} sqft</div>
+          <div class="reasons">${r.reasons.map(x=>`<span class="r ${x.cls}">${x.cls==="hit"?"✓":x.cls==="part"?"~":"✗"} ${x.text}</span>`).join("")}</div>
+        </div></div>`).join("")
+      : '<div class="empty">Set what you want above — every home stays visible, ranked by fit.</div>';
+    return ranked;
+  }
+  return {render};
+})();
+
+/* ================= ADAPTER 1: Natural language ==================== */
+const ModeNL = (() => {
+  const rules = [
+    {key:"beds",  t:s=>(s.match(/(\d+)\s*(?:\+?\s*)?(?:bed|bd|bedroom)/)||[])[1], lab:n=>`${n}+ beds`, val:n=>+n},
+    {key:"price", t:s=>(s.match(/(?:under|below|<|up to)\s*\$?\s*([\d,.]+)\s*k?/)||[])[1], lab:n=>`under $${Math.round(norm(n)/1000)}k`, val:n=>norm(n)},
+    {key:"moveIn",t:s=>/move[\s-]?in ready|turn ?key|renovated|updated/.test(s)||null, lab:()=>"move-in ready", val:()=>true},
+    {key:"quiet", t:s=>/quiet|low traffic|not.*busy|peaceful/.test(s)||null, lab:()=>"quiet street", val:()=>true},
+    {key:"inLaw", t:s=>/parent|in[\s-]?law|guest ?house|multi[\s-]?gen/.test(s)||null, lab:()=>"room for parents", val:()=>true},
+    {key:"walk",  t:s=>/walk|walkable/.test(s)||null, lab:()=>"walkable", val:()=>true},
+    {key:"commute",t:s=>/short commute|close to work|quick commute/.test(s)||null, lab:()=>"short commute", val:()=>true}
+  ];
+  function norm(r){let n=+String(r).replace(/[,.]/g,"");return n<10000?n*1000:n;}
+  let crit=[];
+  function parse(text){
+    const s=text.toLowerCase(); crit=[];
+    for(const r of rules){const h=r.t(s); if(h) crit.push({key:r.key,value:r.val(h),imp:"nice",label:r.lab(h)});}
+    draw();
+  }
+  function draw(){
+    document.getElementById("chipbox").innerHTML = crit.length
+      ? crit.map((c,i)=>`<span class="chip" data-imp="${c.imp}" data-i="${i}">
+          <span class="t">${c.label}</span><span class="imp">${c.imp==="must"?"must":"nice"}</span><span class="x">×</span></span>`).join("")
+      : '<span class="empty">Couldn\'t read criteria from that — try naming beds, a budget, or “quiet”, “move-in ready”.</span>';
+    document.querySelectorAll("#chipbox .chip").forEach(el=>{
+      const i=+el.dataset.i;
+      const flip=()=>{crit[i].imp=crit[i].imp==="must"?"nice":"must";draw();};
+      el.querySelector(".t").onclick=flip; el.querySelector(".imp").onclick=flip;
+      el.querySelector(".x").onclick=()=>{crit.splice(i,1);draw();};
+    });
+    Results.render(crit);
+  }
+  function mount(root){
+    root.innerHTML=`<textarea id="q" placeholder="e.g. 3 bed, move-in ready, quiet street, room for my parents, under $450k"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="go">Search</button></div>
+      <div class="ex">Try: <a data-ex="3 bed, move-in ready, quiet street, room for my parents, under $450k">parents + quiet + move-in ready</a></div>
+      <div class="chips" id="chipbox"></div>`;
+    const q=root.querySelector("#q");
+    root.querySelector("#go").onclick=()=>parse(q.value);
+    q.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();parse(q.value);}});
+    root.querySelector(".ex a").onclick=e=>{q.value=e.target.dataset.ex;parse(q.value);};
+    crit=[]; Results.render(crit);
+  }
+  return {mount, label:"Type a sentence. It parses into editable chips you can correct, then ranks every home by fit."};
+})();
+
+/* ================= ADAPTER 2: Weighted priorities ================= */
+const ModeWeighted = (() => {
+  const flags=[["moveIn","Move-in ready"],["quiet","Quiet street"],["inLaw","Room for parents"],
+    ["walk","Walkable"],["commute","Short commute"]];
+  let state={beds:3, price:450000, f:{}}; // f[key] = 'must'|'nice' (absent = off)
+  function crit(){
+    const c=[{key:"beds",value:state.beds,imp:"nice"},{key:"price",value:state.price,imp:"nice"}];
+    for(const [k] of flags){ if(state.f[k]) c.push({key:k,value:true,imp:state.f[k]}); }
+    return c;
+  }
+  function mount(root){
+    root.innerHTML=`
+      <div class="ctrl"><span class="name">Bedrooms</span>
+        <span class="stepper"><button id="bm">–</button><span id="bv">${state.beds}+</span><button id="bp">+</button></span></div>
+      <div class="ctrl"><span class="name">Max budget</span>
+        <span class="row"><input type="range" id="pr" min="350000" max="500000" step="5000" value="${state.price}">
+        <span class="prangelab" id="pl">$${(state.price/1000)}k</span></span></div>
+      ${flags.map(([k,n])=>`<div class="ctrl"><span class="name">${n}</span>
+        <span class="seg" data-k="${k}">
+          <button data-v="off"  data-on="${!state.f[k]}">off</button>
+          <button data-v="nice" data-on="${state.f[k]==='nice'}">nice</button>
+          <button data-v="must" data-on="${state.f[k]==='must'}">must</button></span></div>`).join("")}`;
+    const upd=()=>Results.render(crit());
+    root.querySelector("#bm").onclick=()=>{state.beds=Math.max(1,state.beds-1);root.querySelector("#bv").textContent=state.beds+"+";upd();};
+    root.querySelector("#bp").onclick=()=>{state.beds=Math.min(5,state.beds+1);root.querySelector("#bv").textContent=state.beds+"+";upd();};
+    const pr=root.querySelector("#pr");
+    pr.oninput=()=>{state.price=+pr.value;root.querySelector("#pl").textContent="$"+(state.price/1000)+"k";upd();};
+    root.querySelectorAll(".seg").forEach(seg=>{
+      const k=seg.dataset.k;
+      seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+        state.f[k]= b.dataset.v==="off"?undefined:b.dataset.v;
+        seg.querySelectorAll("button").forEach(x=>x.dataset.on=(x===b));
+        upd();
+      });
+    });
+    upd();
+  }
+  return {mount, label:"Set each thing that matters as off / nice / must. Nothing is excluded — homes rank by weighted fit."};
+})();
+
+/* ================= ADAPTER 3: Map-first (real map via Leaflet) ==== *
+ * Still just an adapter: it produces a criteria array + a scoring
+ * context {anchor:{lat,lng}} and hands both to the shared core. Only
+ * the rendering changed (schematic SVG -> real slippy map). The
+ * Scorer/Results engine is untouched — swapping the map for real tiles
+ * did not require editing the engine, which is the point of keeping
+ * the adapter boundary clean.                                        */
+const ModeMap = (() => {
+  const layers=[["walk","Walkable"],["quiet","Quiet"],["moveIn","Move-in ready"],["inLaw","Room for parents"]];
+  const CENTER=[34.0754,-84.2941]; // Alpharetta, GA
+  let map=null, markers=null, overlay=null, anchorMarker=null, rectLayer=null;
+  let on={}, anchor=null, rect=null, tool="none", sel=null, draggingAnchor=false, drawing=false, dcorner=null;
+
+  function crit(){
+    const c=layers.filter(([k])=>on[k]).map(([k])=>({key:k,value:true,imp:"nice"}));
+    if(anchor) c.push({key:"nearWork",value:true,imp:"nice"});
+    return c;
+  }
+  const color=p=> p>=70?"#2f6f5e":p>=45?"#a9772a":"#b25a4a";
+
+  function render(){
+    const focus = rect ? {latMin:rect.getSouth(),latMax:rect.getNorth(),lngMin:rect.getWest(),lngMax:rect.getEast()} : null;
+    const ranked = Results.render(crit(), {ctx:{anchor}, focus, highlightId:sel});
+    const byId={}; ranked.forEach(r=>byId[r.l.id]=r);
+    const active=crit().length>0;
+
+    overlay.clearLayers();
+    if(anchor){ [2500,5000].forEach(rad=>L.circle([anchor.lat,anchor.lng],{radius:rad,stroke:false,fillColor:"#2f6f5e",fillOpacity:0.05}).addTo(overlay)); }
+    if(on.walk){ Data.all().forEach(l=>{ if(l.walk>=.55) L.circle([l.lat,l.lng],{radius:l.walk*650,stroke:false,fillColor:"#2f6f5e",fillOpacity:0.10}).addTo(overlay); }); }
+
+    if(rectLayer){rectLayer.remove();rectLayer=null;}
+    if(rect) rectLayer=L.rectangle(rect,{color:"#2f6f5e",weight:1,dashArray:"4",fillOpacity:0.05}).addTo(map);
+
+    markers.clearLayers();
+    Data.all().forEach(l=>{
+      const r=byId[l.id];
+      const out = focus && !(l.lat>=focus.latMin&&l.lat<=focus.latMax&&l.lng>=focus.lngMin&&l.lng<=focus.lngMax);
+      const cm=L.circleMarker([l.lat,l.lng],{radius:active?5+r.pct/14:6, weight:sel===l.id?3:1.5,
+        color:sel===l.id?"#1b211f":"#fff", fillColor:active?color(r.pct):"#8a938c", fillOpacity:out?0.3:0.95});
+      cm.bindPopup(`<b>${l.addr}</b><br>$${l.price.toLocaleString()} · ${l.beds}bd/${l.baths}ba${active?`<br><b>${r.pct}% fit</b>`:""}`);
+      cm.on("click",()=>{ sel=(sel===l.id?null:l.id); render();
+        const card=document.querySelector(`.card[data-id="${sel}"]`); if(card) card.scrollIntoView({block:"nearest",behavior:"smooth"}); });
+      cm.addTo(markers);
+    });
+
+    if(anchor){
+      if(!anchorMarker){
+        anchorMarker=L.marker([anchor.lat,anchor.lng],{draggable:true,
+          icon:L.divIcon({className:"",iconSize:[18,18],iconAnchor:[9,9],
+            html:'<div style="width:14px;height:14px;border-radius:50%;background:#1b211f;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></div>'})}).addTo(map);
+        anchorMarker.on("dragstart",()=>draggingAnchor=true);
+        anchorMarker.on("drag",e=>{ anchor={lat:e.latlng.lat,lng:e.latlng.lng}; render(); });
+        anchorMarker.on("dragend",()=>draggingAnchor=false);
+      } else if(!draggingAnchor){ anchorMarker.setLatLng([anchor.lat,anchor.lng]); }
+    } else if(anchorMarker){ anchorMarker.remove(); anchorMarker=null; }
+  }
+
+  function mount(root){
+    if(map){ try{map.remove();}catch(e){} }              // tab switches remount — tear down cleanly
+    map=markers=overlay=anchorMarker=rectLayer=null;
+    on={}; anchor=null; rect=null; tool="none"; sel=null; draggingAnchor=false; drawing=false;
+
+    root.innerHTML=`
+      <div class="maplayers">
+        ${layers.map(([k,n])=>`<span class="lyr" data-k="${k}" data-on="false">${n}</span>`).join("")}
+        <span class="lyr" id="work" data-on="false">＋ Place you go</span>
+        <span class="lyr" id="draw" data-on="false">▢ Draw area</span>
+        <span class="lyr" id="clear" style="display:none">Clear area</span>
+      </div>
+      <div id="leaflet"></div>
+      <div class="focusnote">Real map. Toggle lifestyle layers to weight it, drop a place you go and drag it to rank homes by closeness, draw an area to focus, and click a pin to find it in the list.</div>`;
+
+    map=L.map("leaflet",{scrollWheelZoom:false}).setView(CENTER,12);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      {attribution:'&copy; OpenStreetMap &copy; CARTO', subdomains:"abcd", maxZoom:19}).addTo(map);
+    overlay=L.layerGroup().addTo(map);
+    markers=L.layerGroup().addTo(map);
+    const boxEl=root.querySelector("#leaflet");
+
+    // draw-area: drag on the map to draw a rectangle (map dragging disabled while active)
+    map.on("mousedown",e=>{ if(tool!=="draw")return; drawing=true; dcorner=e.latlng; });
+    map.on("mousemove",e=>{ if(!drawing)return; if(rectLayer)rectLayer.remove();
+      rectLayer=L.rectangle(L.latLngBounds(dcorner,e.latlng),{color:"#2f6f5e",weight:1,dashArray:"4",fillOpacity:0.05}).addTo(map); });
+    map.on("mouseup",e=>{ if(!drawing)return; drawing=false; rect=L.latLngBounds(dcorner,e.latlng);
+      tool="none"; map.dragging.enable(); boxEl.classList.remove("draw");
+      root.querySelector("#draw").dataset.on=false; root.querySelector("#clear").style.display=""; render(); });
+
+    root.querySelectorAll(".lyr[data-k]").forEach(el=>el.onclick=()=>{const k=el.dataset.k;on[k]=!on[k];el.dataset.on=!!on[k];render();});
+    root.querySelector("#work").onclick=e=>{ if(anchor){anchor=null;e.target.dataset.on=false;} else {anchor={lat:CENTER[0],lng:CENTER[1]};e.target.dataset.on=true;} render(); };
+    root.querySelector("#draw").onclick=e=>{ tool=tool==="draw"?"none":"draw"; e.target.dataset.on=tool==="draw";
+      boxEl.classList.toggle("draw",tool==="draw"); tool==="draw"?map.dragging.disable():map.dragging.enable(); };
+    root.querySelector("#clear").onclick=e=>{ rect=null; if(rectLayer){rectLayer.remove();rectLayer=null;} e.target.style.display="none"; render(); };
+
+    setTimeout(()=>{ map.invalidateSize(); render(); },0);
+  }
+  return {mount, label:"A real map: drop a place you go and drag it to rank by closeness, layer on walkable/quiet, and draw your own search area."};
+})();
+
+/* ---- APP: tab switching between the three adapters ---- */
+(function(){
+  const modes={nl:ModeNL, weighted:ModeWeighted, map:ModeMap};
+  const panel=document.getElementById("panel"), lab=document.getElementById("modelabel");
+  function activate(name){
+    document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.mode===name));
+    lab.textContent=modes[name].label;
+    panel.innerHTML=""; modes[name].mount(panel);
+  }
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>activate(b.dataset.mode));
+  activate("nl");
+})();
+</script>
+</body>
+</html>

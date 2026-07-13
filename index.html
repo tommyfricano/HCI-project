@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PlainHome — CS6750 prototypes</title>
+<style>
+  :root{--paper:#faf8f4;--card:#fff;--ink:#1b211f;--ink-soft:#5c655f;--line:#e8e3d8;--green:#2f6f5e;--green-deep:#234f42;--green-soft:#e9f1ec;--display:Georgia,serif;--body:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.55}
+  .wrap{max-width:680px;margin:0 auto;padding:56px 22px 80px}
+  h1{font-family:var(--display);font-weight:600;font-size:30px;margin:0}
+  h1 b{color:var(--green)}
+  .sub{color:var(--ink-soft);font-size:15px;margin:8px 0 34px}
+  .card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px;transition:border-color .15s,transform .15s}
+  .card:hover{border-color:var(--green);transform:translateY(-2px)}
+  .card h2{font-family:var(--display);font-weight:600;font-size:19px;margin:0 0 5px}
+  .card p{margin:0;color:var(--ink-soft);font-size:14px}
+  .tag{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--green-deep);background:var(--green-soft);border-radius:6px;padding:3px 8px;margin-bottom:10px}
+  footer{margin-top:34px;color:var(--ink-soft);font-size:12.5px}
+  a.plain{color:var(--green);text-underline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Plain<b>Home</b></h1>
+  <p class="sub">Georgia Tech CS6750 (HCI) individual project — redesigning the home search &amp; filter task on Zillow and Redfin. Say what you want, weight what matters, search on the map — one page, nothing hidden.</p>
+
+  <a class="card" href="prototypes/final_prototype.html">
+    <span class="tag">Final prototype</span>
+    <h2>Integrated search →</h2>
+    <p>Natural-language intent, editable weighted chips, and a real map — all driving one ranked result set where nothing is excluded.</p>
+  </a>
+
+  <a class="card" href="prototypes/three_prototypes.html">
+    <span class="tag">Design alternatives</span>
+    <h2>The three directions →</h2>
+    <p>Natural-language search, weighted match ranking, and map-first lifestyle search as swappable tabs over a shared core.</p>
+  </a>
+
+  <a class="card" href="tools/heuristic_annotator.html">
+    <span class="tag">Tool</span>
+    <h2>Heuristic annotator →</h2>
+    <p>Browser tool for marking up interface screenshots with severity-coded callouts.</p>
+  </a>
+
+  <footer>The map needs an internet connection to draw its tiles. State is in-memory by design — nothing you type is stored or sent anywhere.</footer>
+</div>
+</body>
+</html>
